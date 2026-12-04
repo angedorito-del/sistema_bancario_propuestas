@@ -3,52 +3,12 @@
 /**
  * Capa de comunicación asíncrona AJAX (Fetch API) con el backend PHP.
  *
- * Propuesta 1: el backend y la base de datos usan nombres en español
- * (Nombre, Rol, Balance, Numero_cuenta…). Las vistas de este frontend usan
- * nombres en inglés (username, role, balance, account_number…), así que aquí
- * se traducen las respuestas. El backend no se modifica.
+ * Propuesta 2: las vistas usan directamente los nombres en español que devuelve
+ * el backend (Nombre, Rol, Balance, Numero_cuenta, ID_Usuario…), los mismos de la
+ * base de datos Bank. No hay traducción de nombres y el backend no se modifica.
  */
 window.AppAPI = (() => {
     const API_URL = '../controllers/ApiController.php';
-
-    /* ------------------------------------------------------------------ */
-    /* Traductor: nombres del backend (español) -> nombres de las vistas    */
-    /* ------------------------------------------------------------------ */
-    const ROLES = { administrador: 'admin', cliente: 'client' };
-
-    function adaptUser(u) {
-        if (!u) return u;
-        return {
-            id: u.ID_Usuario,
-            username: u.Nombre,
-            phone: u.Telefono,
-            role: ROLES[u.Rol] || u.Rol || 'client',
-            account_id: u.ID_cuenta,
-            account_number: u.Numero_cuenta,
-            account_formatted: u.Numero_cuenta,
-            balance: u.Balance
-        };
-    }
-
-    function adaptRecipient(r) {
-        return {
-            account_id: r.ID_cuenta,
-            account_number: r.Numero_cuenta,
-            account_formatted: r.Numero_cuenta,
-            username: r.Nombre
-        };
-    }
-
-    function adaptPayload(payload) {
-        if (!payload || typeof payload !== 'object') return payload;
-        const out = { ...payload };
-        if (out.user) out.user = adaptUser(out.user);
-        if (out.client) out.client = adaptUser(out.client);
-        if (Array.isArray(out.clients)) out.clients = out.clients.map(adaptUser);
-        if (Array.isArray(out.results)) out.results = out.results.map(adaptRecipient);
-        // movements ya llegan con las claves que usan las vistas (tipo, fecha, cantidad, contraparte_*)
-        return out;
-    }
 
     async function request(action, data = {}, options = {}) {
         const { redirectOnAuthError = true } = options;
@@ -83,7 +43,7 @@ window.AppAPI = (() => {
                 return payload;
             }
 
-            return adaptPayload(payload);
+            return payload;
         } catch (err) {
             return {
                 status: false,

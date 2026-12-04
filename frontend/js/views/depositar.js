@@ -5,7 +5,7 @@
  * Valida monto y código de depósito contra el backend y confirma mediante modal Bootstrap.
  */
 document.addEventListener('DOMContentLoaded', async () => {
-    const user = await AppUI.requireAuth('client');
+    const user = await AppUI.requireAuth('cliente');
     if (!user) return;
 
     const form = document.getElementById('form-deposit');
@@ -23,10 +23,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const confirmModalBtn = document.getElementById('btn-confirm-deposit');
     const confirmModal = modalEl && window.bootstrap ? new window.bootstrap.Modal(modalEl) : null;
 
-    let currentBalance = Number(user.balance) || 0;
+    let currentBalance = Number(user.Balance) || 0;
 
     function refreshSummary() {
-        const formattedAccount = AppUI.formatAccount(user.account_number);
+        const formattedAccount = AppUI.formatAccount(user.Numero_cuenta);
         accountEl.textContent = formattedAccount;
         summaryAccountEl.textContent = formattedAccount;
         currentBalanceEl.textContent = AppUI.formatMoney(currentBalance);
@@ -76,12 +76,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 return;
             }
 
-            if (res.balance !== undefined) {
-                currentBalance = Number(res.balance);
+            if (res.Balance !== undefined) {
+                currentBalance = Number(res.Balance);
             } else {
                 const session = await AppAPI.getSession();
                 if (session.status && session.user) {
-                    currentBalance = Number(session.user.balance);
+                    currentBalance = Number(session.user.Balance);
                 }
             }
 
@@ -110,7 +110,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!ok) return;
 
         if (confirmModal) {
-            document.getElementById('modal-deposit-account').textContent = AppUI.formatAccount(user.account_number);
+            document.getElementById('modal-deposit-account').textContent = AppUI.formatAccount(user.Numero_cuenta);
             document.getElementById('modal-deposit-amount').textContent = AppUI.formatMoney(parseFloat(amountInput.value));
             document.getElementById('modal-deposit-code').textContent = code;
             confirmModal.show();

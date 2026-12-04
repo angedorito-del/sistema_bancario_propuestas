@@ -4,7 +4,7 @@
  * Controlador de Vista de Movimientos (movimientos.html).
  */
 document.addEventListener('DOMContentLoaded', async () => {
-    const user = await AppUI.requireAuth('client');
+    const user = await AppUI.requireAuth('cliente');
     if (!user) return;
 
     const accountEl = document.getElementById('movements-account');
@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     let activeFilter = 'todos';
 
     if (accountEl) {
-        accountEl.textContent = AppUI.formatAccount(user.account_number);
+        accountEl.textContent = AppUI.formatAccount(user.Numero_cuenta);
     }
 
     function applyFilters() {

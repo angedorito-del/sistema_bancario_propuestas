@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Si ya existe una sesión activa, redirigir al panel correspondiente según rol
     const sessionRes = await AppAPI.getSession();
     if (sessionRes.status && sessionRes.user) {
-        window.location.replace(sessionRes.user.role === 'admin' ? 'clientes.html' : 'inicio.html');
+        window.location.replace(sessionRes.user.Rol === 'administrador' ? 'clientes.html' : 'inicio.html');
         return;
     }
 
@@ -84,7 +84,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     AppUI.showAlert('login-alert', res.message || 'Credenciales incorrectas.', 'danger');
                     return;
                 }
-                window.location.replace(res.user.role === 'admin' ? 'clientes.html' : 'inicio.html');
+                window.location.replace(res.user.Rol === 'administrador' ? 'clientes.html' : 'inicio.html');
             } finally {
                 AppUI.setButtonBusy(submitBtn, false);
             }

@@ -5,7 +5,7 @@
  * Lista clientes vía AJAX y filtra dinámicamente.
  */
 document.addEventListener('DOMContentLoaded', async () => {
-    const user = await AppUI.requireAuth('admin');
+    const user = await AppUI.requireAuth('administrador');
     if (!user) return;
 
     const searchInput = document.getElementById('clients-search');
@@ -44,23 +44,23 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const rows = clients.map((c) => {
             const tr = document.createElement('tr');
-            const balanceNum = Number(c.balance) || 0;
+            const balanceNum = Number(c.Balance) || 0;
             const isZeroBalance = AppUI.isZeroBalance(balanceNum);
 
             const tdId = document.createElement('td');
             tdId.className = 'bb-tabular text-body-secondary';
-            tdId.textContent = String(c.id);
+            tdId.textContent = String(c.ID_Usuario);
 
             const tdUser = document.createElement('td');
             const userDiv = document.createElement('div');
             userDiv.className = 'd-flex align-items-center gap-2';
             const avatar = document.createElement('span');
             avatar.className = 'bb-avatar';
-            avatar.textContent = AppUI.getInitials(c.username);
+            avatar.textContent = AppUI.getInitials(c.Nombre);
             const nameWrap = document.createElement('div');
             const strong = document.createElement('div');
             strong.className = 'fw-semibold';
-            strong.textContent = c.username;
+            strong.textContent = c.Nombre;
             const sub = document.createElement('small');
             sub.className = 'text-body-secondary';
             sub.textContent = 'Cliente';
@@ -70,11 +70,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             const tdPhone = document.createElement('td');
             tdPhone.className = 'bb-tabular';
-            tdPhone.textContent = c.phone || '—';
+            tdPhone.textContent = c.Telefono || '—';
 
             const tdAcc = document.createElement('td');
             tdAcc.className = 'bb-tabular fw-medium';
-            tdAcc.textContent = c.account_formatted || AppUI.formatAccount(c.account_number);
+            tdAcc.textContent = AppUI.formatAccount(c.Numero_cuenta);
 
             const tdBalance = document.createElement('td');
             const balBadge = document.createElement('span');
@@ -89,7 +89,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             actionsWrap.className = 'd-inline-flex align-items-center justify-content-end gap-2';
 
             const detailLink = document.createElement('a');
-            detailLink.href = `cliente-detalle.html?id=${encodeURIComponent(c.id)}`;
+            detailLink.href = `cliente-detalle.html?id=${encodeURIComponent(c.ID_Usuario)}`;
             detailLink.className = 'btn btn-sm btn-outline-primary';
             detailLink.innerHTML = '<i class="bi bi-eye me-1"></i>Ver detalle';
 
@@ -118,8 +118,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
         const qDigits = q.replace(/\D/g, '');
         const filtered = !q ? allClients : allClients.filter((c) => {
-            const text = [c.id, c.username, c.phone, c.account_number].join(' ').toLowerCase();
-            const digits = [c.phone, c.account_number].join(' ').replace(/\D/g, '');
+            const text = [c.ID_Usuario, c.Nombre, c.Telefono, c.Numero_cuenta].join(' ').toLowerCase();
+            const digits = [c.Telefono, c.Numero_cuenta].join(' ').replace(/\D/g, '');
             return text.includes(q) || (qDigits.length > 0 && digits.includes(qDigits));
         });
         renderClients(filtered);

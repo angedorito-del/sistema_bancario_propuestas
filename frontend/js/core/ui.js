@@ -196,9 +196,9 @@ window.AppUI = (() => {
         const topAvatarEl = document.getElementById('topbar-avatar');
         const dateEl = document.getElementById('topbar-date');
 
-        if (nameEl) nameEl.textContent = user.username;
-        if (roleEl) roleEl.textContent = user.role === 'admin' ? 'Administrador' : 'Cuenta personal';
-        const initials = getInitials(user.username);
+        if (nameEl) nameEl.textContent = user.Nombre;
+        if (roleEl) roleEl.textContent = user.Rol === 'administrador' ? 'Administrador' : 'Cuenta personal';
+        const initials = getInitials(user.Nombre);
         if (avatarEl) avatarEl.textContent = initials;
         if (topAvatarEl) topAvatarEl.textContent = initials;
         if (dateEl) {
@@ -211,7 +211,7 @@ window.AppUI = (() => {
 
         // Mostrar únicamente enlaces permitidos según rol (Regla 1)
         document.querySelectorAll('[data-role]').forEach((el) => {
-            const allowed = el.dataset.role === user.role;
+            const allowed = el.dataset.role === user.Rol;
             el.classList.toggle('d-none', !allowed);
         });
 
@@ -233,8 +233,8 @@ window.AppUI = (() => {
         }
 
         const user = res.user;
-        if (expectedRole && user.role !== expectedRole) {
-            window.location.replace(user.role === 'admin' ? 'clientes.html' : 'inicio.html');
+        if (expectedRole && user.Rol !== expectedRole) {
+            window.location.replace(user.Rol === 'administrador' ? 'clientes.html' : 'inicio.html');
             return null;
         }
 
@@ -420,7 +420,7 @@ window.AppUI = (() => {
             if (triggerBtn) triggerBtn.disabled = true;
 
             try {
-                const res = await AppAPI.deleteClient(target.id);
+                const res = await AppAPI.deleteClient(target.ID_Usuario);
                 if (confirmModal) confirmModal.hide();
 
                 if (!res.status) {
@@ -461,8 +461,8 @@ window.AppUI = (() => {
             if (!client) return;
             if (alertId) showAlert(alertId, '');
 
-            if (!isZeroBalance(client.balance)) {
-                const blockedMsg = `No se puede eliminar al cliente "${client.username}" porque su cuenta tiene dinero ingresado (${formatMoney(client.balance)}). Solo se pueden eliminar cuentas con saldo $0.00 MXN.`;
+            if (!isZeroBalance(client.Balance)) {
+                const blockedMsg = `No se puede eliminar al cliente "${client.Nombre}" porque su cuenta tiene dinero ingresado (${formatMoney(client.Balance)}). Solo se pueden eliminar cuentas con saldo $0.00 MXN.`;
                 if (alertId) showAlert(alertId, blockedMsg, 'danger');
                 showToast(blockedMsg, 'danger');
                 return;
@@ -471,13 +471,13 @@ window.AppUI = (() => {
             pendingClient = client;
             pendingTriggerBtn = triggerBtn;
 
-            if (usernameEl) usernameEl.textContent = client.username || '—';
-            if (accountEl) accountEl.textContent = client.account_formatted || formatAccount(client.account_number);
-            if (balanceEl) balanceEl.textContent = formatMoney(client.balance);
+            if (usernameEl) usernameEl.textContent = client.Nombre || '—';
+            if (accountEl) accountEl.textContent = formatAccount(client.Numero_cuenta);
+            if (balanceEl) balanceEl.textContent = formatMoney(client.Balance);
 
             if (confirmModal) {
                 confirmModal.show();
-            } else if (window.confirm(`¿Eliminar (suspender) al cliente "${client.username}"?`)) {
+            } else if (window.confirm(`¿Eliminar (suspender) al cliente "${client.Nombre}"?`)) {
                 executeDelete();
             } else {
                 pendingClient = null;

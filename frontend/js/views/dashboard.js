@@ -4,7 +4,7 @@
  * Controlador de Vista de Usuario / Panel de Cliente (inicio.html).
  */
 document.addEventListener('DOMContentLoaded', async () => {
-    const user = await AppUI.requireAuth('client');
+    const user = await AppUI.requireAuth('cliente');
     if (!user) return;
 
     const greetingEl = document.getElementById('dashboard-greeting');
@@ -16,16 +16,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     const recentBody = document.getElementById('dashboard-recent-body');
 
     let balanceHidden = false;
-    const formattedBalance = AppUI.formatMoney(user.balance);
+    const formattedBalance = AppUI.formatMoney(user.Balance);
 
     if (greetingEl) {
-        greetingEl.textContent = `Bienvenido, ${user.username}`;
+        greetingEl.textContent = `Bienvenido, ${user.Nombre}`;
     }
     if (balanceEl) {
         balanceEl.textContent = formattedBalance;
     }
     if (accountEl) {
-        accountEl.textContent = AppUI.formatAccount(user.account_number);
+        accountEl.textContent = AppUI.formatAccount(user.Numero_cuenta);
     }
 
     if (toggleBtn && balanceEl) {

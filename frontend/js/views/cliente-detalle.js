@@ -4,7 +4,7 @@
  * Controlador de Vista de Detalle de Cliente (cliente-detalle.html) para Administrador.
  */
 document.addEventListener('DOMContentLoaded', async () => {
-    const user = await AppUI.requireAuth('admin');
+    const user = await AppUI.requireAuth('administrador');
     if (!user) return;
 
     const params = new URLSearchParams(window.location.search);
@@ -34,8 +34,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function syncDeleteControls(client) {
         if (!deleteBtn) return;
-        const zeroBalance = AppUI.isZeroBalance(client.balance);
-        AppUI.configureDeleteClientButton(deleteBtn, client.balance, 'btn w-100');
+        const zeroBalance = AppUI.isZeroBalance(client.Balance);
+        AppUI.configureDeleteClientButton(deleteBtn, client.Balance, 'btn w-100');
         deleteBtn.classList.remove('d-none');
         if (deleteHintEl) {
             deleteHintEl.textContent = zeroBalance
@@ -67,13 +67,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         currentClient = res.client;
         clientMovements = res.movements || [];
 
-        const balanceNum = Number(currentClient.balance) || 0;
+        const balanceNum = Number(currentClient.Balance) || 0;
 
-        avatarEl.textContent = AppUI.getInitials(currentClient.username);
-        usernameEl.textContent = currentClient.username;
-        handleEl.textContent = `@${currentClient.username}`;
-        accountEl.textContent = currentClient.account_formatted || AppUI.formatAccount(currentClient.account_number);
-        phoneEl.textContent = currentClient.phone || '—';
+        avatarEl.textContent = AppUI.getInitials(currentClient.Nombre);
+        usernameEl.textContent = currentClient.Nombre;
+        handleEl.textContent = `@${currentClient.Nombre}`;
+        accountEl.textContent = AppUI.formatAccount(currentClient.Numero_cuenta);
+        phoneEl.textContent = currentClient.Telefono || '—';
         balanceEl.textContent = AppUI.formatMoney(balanceNum);
 
         syncDeleteControls(currentClient);

@@ -5,7 +5,7 @@
  * Incluye búsqueda AJAX en tiempo real y confirmación mediante modal Bootstrap.
  */
 document.addEventListener('DOMContentLoaded', async () => {
-    const user = await AppUI.requireAuth('client');
+    const user = await AppUI.requireAuth('cliente');
     if (!user) return;
 
     const form = document.getElementById('form-transfer');
@@ -30,23 +30,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     const confirmModalBtn = document.getElementById('btn-confirm-transfer');
     const confirmModal = modalEl && window.bootstrap ? new window.bootstrap.Modal(modalEl) : null;
 
-    let currentBalance = Number(user.balance) || 0;
+    let currentBalance = Number(user.Balance) || 0;
     let selectedRecipient = null;
     let searchTimer = null;
     let searchSeq = 0;
     let focusedIndex = -1;
 
     function getTargetValue() {
-        return selectedRecipient ? selectedRecipient.account_number : searchInput.value.trim();
+        return selectedRecipient ? selectedRecipient.Numero_cuenta : searchInput.value.trim();
     }
 
     function refreshSummary() {
         availableEl.textContent = AppUI.formatMoney(currentBalance);
-        summaryOrigin.textContent = AppUI.formatAccount(user.account_number);
+        summaryOrigin.textContent = AppUI.formatAccount(user.Numero_cuenta);
 
         const rawTarget = searchInput.value.trim();
         summaryTarget.textContent = selectedRecipient
-            ? `${selectedRecipient.username} (${selectedRecipient.account_formatted})`
+            ? `${selectedRecipient.Nombre} (${selectedRecipient.Numero_cuenta})`
             : (rawTarget || 'Sin seleccionar');
 
         const amt = parseFloat(amountInput.value);
@@ -64,12 +64,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function selectRecipient(recipient) {
         selectedRecipient = recipient;
-        searchInput.value = `${recipient.username} (${recipient.account_formatted})`;
+        searchInput.value = `${recipient.Nombre} (${recipient.Numero_cuenta})`;
         AppUI.setFieldValid(searchInput);
 
-        recipientAvatar.textContent = AppUI.getInitials(recipient.username);
-        recipientName.textContent = recipient.username;
-        recipientAccount.textContent = `Cuenta: ${recipient.account_formatted}`;
+        recipientAvatar.textContent = AppUI.getInitials(recipient.Nombre);
+        recipientName.textContent = recipient.Nombre;
+        recipientAccount.textContent = `Cuenta: ${recipient.Numero_cuenta}`;
         recipientCard.classList.remove('d-none');
         recipientCard.classList.add('d-flex');
 
@@ -122,11 +122,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                 const nameSpan = document.createElement('span');
                 nameSpan.className = 'fw-semibold small';
-                nameSpan.textContent = r.username;
+                nameSpan.textContent = r.Nombre;
 
                 const accSpan = document.createElement('span');
                 accSpan.className = 'text-body-secondary small bb-tabular';
-                accSpan.textContent = r.account_formatted;
+                accSpan.textContent = r.Numero_cuenta;
 
                 li.append(nameSpan, accSpan);
                 li.addEventListener('mousedown', (ev) => {
@@ -233,12 +233,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 return;
             }
 
-            if (res.balance !== undefined) {
-                currentBalance = Number(res.balance);
+            if (res.Balance !== undefined) {
+                currentBalance = Number(res.Balance);
             } else {
                 const session = await AppAPI.getSession();
                 if (session.status && session.user) {
-                    currentBalance = Number(session.user.balance);
+                    currentBalance = Number(session.user.Balance);
                 }
             }
 
@@ -263,10 +263,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (confirmModal) {
             document.getElementById('modal-transfer-target').textContent = selectedRecipient
-                ? selectedRecipient.username
+                ? selectedRecipient.Nombre
                 : searchInput.value.trim();
             document.getElementById('modal-transfer-account').textContent = selectedRecipient
-                ? selectedRecipient.account_formatted
+                ? selectedRecipient.Numero_cuenta
                 : searchInput.value.trim();
             document.getElementById('modal-transfer-amount').textContent = AppUI.formatMoney(parseFloat(amountInput.value));
             confirmModal.show();
