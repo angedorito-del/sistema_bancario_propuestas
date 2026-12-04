@@ -2,6 +2,7 @@
 
 let currentUser = null;
 let selectedTarget = null;   // { ID_cuenta, Numero_cuenta, Nombre }
+let allClients = [];         // directorio del administrador (para el filtro dinámico)
 
 const API_URL = 'controllers/ApiController.php';
 
@@ -9,7 +10,7 @@ const API_URL = 'controllers/ApiController.php';
 const VIEWS = {
     'view-login':         { title: () => 'Iniciar sesión' },
     'view-register':      { title: () => 'Registro de usuario' },
-    'view-user':          { title: () => `Bienvenido: ${currentUser?.Nombre || ''}`, action: 'Salir', onAction: () => logout() },
+    'view-user':          { title: () => `Bienvenido, ${currentUser?.Nombre || ''}`, action: 'Salir', onAction: () => logout() },
     'view-admin':         { title: () => 'Clientes registrados', action: 'Salir', onAction: () => logout() },
     'view-movements':     { title: () => `Movimientos de la cuenta ${formatAccount(currentUser?.Numero_cuenta)}`, action: 'Volver', onAction: () => showView('view-user') },
     'view-transfer':      { title: () => 'Transferencias', action: 'Volver', onAction: () => showView('view-user') },
@@ -43,16 +44,12 @@ async function apiRequest(action, data = {}) {
     }
 }
 
-let alertTimer = null;
-function showAlert(msg) {
-    const box = $('global-alert');
-    box.textContent = msg;
-    box.hidden = false;
-    clearTimeout(alertTimer);
-    alertTimer = setTimeout(hideAlert, 6000);
+/** Alerta Bootstrap bajo el título: verde si la operación salió bien, roja si no. */
+function showAlert(msg, ok = false) {
+    AppUI.showAlert('global-alert', msg, ok ? 'success' : 'danger');
 }
 function hideAlert() {
-    $('global-alert').hidden = true;
+    AppUI.showAlert('global-alert', '');
 }
 
 const moneyFmt = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -80,14 +77,20 @@ function el(tag, props = {}, children = []) {
 }
 
 function emptyRow(tbody, cols, text) {
-    tbody.replaceChildren(el('tr', {}, [el('td', { colspan: String(cols), text })]));
+    tbody.replaceChildren(el('tr', {}, [el('td', { colspan: String(cols), className: 'text-center text-body-secondary py-4', text })]));
 }
 
+/** Deshabilita el formulario y muestra un spinner en su botón principal mientras dura la petición. */
 async function withBusy(form, fn) {
     const buttons = form.querySelectorAll('button');
+    const submit = form.querySelector('button[type="submit"]');
     buttons.forEach(b => b.disabled = true);
+    AppUI.setButtonBusy(submit, true);
     try { return await fn(); }
-    finally { buttons.forEach(b => b.disabled = false); }
+    finally {
+        AppUI.setButtonBusy(submit, false);
+        buttons.forEach(b => b.disabled = false);
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -103,6 +106,7 @@ function showView(viewId) {
     actionBtn.textContent = cfg.action || '';
     actionBtn.hidden = !cfg.action;
     actionBtn.onclick = cfg.onAction || null;
+    $('nav-user').textContent = currentUser ? `${currentUser.Nombre} · ${currentUser.Rol === 'administrador' ? 'Administrador' : 'Cliente'}` : '';
 
     // Cargas al entrar a cada vista
     if (viewId === 'view-user') refreshSession();
@@ -134,8 +138,11 @@ async function registerUser(e) {
         is_admin: $('reg-is-admin').checked,
         admin_code: $('reg-admin-code').value.trim()
     };
+    if (!payload.username || !payload.password || !payload.phone) return showAlert('Completa usuario, contraseña y número telefónico.');
+    if (payload.is_admin && !payload.admin_code) return showAlert('Ingresa el código de verificación de administrador.');
+
     const res = await withBusy(form, () => apiRequest('register', payload));
-    showAlert(res.message);
+    showAlert(res.message, res.status);
     if (res.status) {
         form.reset();
         toggleAdminField();
@@ -148,10 +155,11 @@ async function registerUser(e) {
 async function login(e) {
     e.preventDefault();
     const form = e.currentTarget;
-    const res = await withBusy(form, () => apiRequest('login', {
-        username: $('login-username').value.trim(),
-        password: $('login-password').value
-    }));
+    const username = $('login-username').value.trim();
+    const password = $('login-password').value;
+    if (!username || !password) return showAlert('Ingresa tu usuario y contraseña.');
+
+    const res = await withBusy(form, () => apiRequest('login', { username, password }));
     if (!res.status) return showAlert(res.message);
 
     hideAlert();
@@ -173,12 +181,13 @@ async function logout() {
     await apiRequest('logout');
     resetClientState();
     showView('view-login');
-    showAlert('Sesión cerrada correctamente.');
+    showAlert('Sesión cerrada correctamente.', true);
 }
 
 function resetClientState() {
     currentUser = null;
     selectedTarget = null;
+    allClients = [];
 }
 
 /* ------------------------------------------------------------------ */
@@ -202,33 +211,32 @@ async function refreshSession() {
 
 async function loadMovements() {
     const tbody = $('movements-body');
-    emptyRow(tbody, 3, 'Cargando movimientos...');
+    emptyRow(tbody, 4, 'Cargando movimientos...');
     const res = await apiRequest('history');
     if (!res.status) {
-        emptyRow(tbody, 3, res.message || 'No fue posible cargar el historial.');
+        emptyRow(tbody, 4, res.message || 'No fue posible cargar el historial.');
         return;
     }
-    renderMovements(tbody, res.movements, true);
+    renderMovements(tbody, res.movements);
 }
 
-function renderMovements(tbody, movements, signed) {
+/** Tabla de movimientos: Fecha, Tipo (regla 10: depósito o transferencia), Cantidad y Destinatario. */
+function renderMovements(tbody, movements) {
     if (!movements.length) {
-        emptyRow(tbody, 3, 'Sin movimientos registrados en esta cuenta.');
+        emptyRow(tbody, 4, 'Sin movimientos registrados en esta cuenta.');
         return;
     }
     tbody.replaceChildren(...movements.map(m => {
-        let detalle;
-        if (m.tipo === 'deposito') {
-            detalle = `${m.contraparte_usuario} (${m.contraparte_cuenta})`;
-        } else if (m.tipo === 'transferencia_recibida') {
-            detalle = `${m.contraparte_usuario} (${m.contraparte_cuenta}) - Recibido`;
-        } else {
-            detalle = `${m.contraparte_usuario} (${m.contraparte_cuenta})`;
-        }
+        const meta = AppUI.movementTypeMeta(m.tipo);
+        const positive = Number(m.cantidad) >= 0;
         return el('tr', {}, [
-            el('td', { text: m.fecha }),
-            el('td', { text: formatMoney(m.cantidad, signed) }),
-            el('td', { text: detalle })
+            el('td', { className: 'bb-tabular text-body-secondary', text: m.fecha }),
+            el('td', {}, [el('span', { className: `badge ${meta.badge}`, text: meta.label })]),
+            el('td', { className: `bb-tabular fw-semibold ${positive ? 'text-success' : 'text-danger'}`, text: formatMoney(m.cantidad, true) }),
+            el('td', {}, [
+                el('div', { className: 'fw-medium', text: m.contraparte_usuario }),
+                el('small', { className: 'text-body-secondary bb-tabular', text: m.contraparte_cuenta })
+            ])
         ]);
     }));
 }
@@ -243,6 +251,7 @@ let focusedIndex = -1;
 
 function resetTransferForm() {
     $('form-transfer').reset();
+    $('transfer-search').classList.remove('is-valid');
     selectedTarget = null;
     closeResults();
     renderUserDashboard();
@@ -258,6 +267,7 @@ function onSearchInput() {
     // Al escribir de nuevo se descarta la selección previa
     if (selectedTarget) {
         selectedTarget = null;
+        $('transfer-search').classList.remove('is-valid');
     }
     clearTimeout(searchTimer);
     const q = $('transfer-search').value.trim();
@@ -273,15 +283,18 @@ async function runSearch(q) {
     focusedIndex = -1;
 
     if (!res.status) {
-        list.replaceChildren(el('li', { text: res.message }));
+        list.replaceChildren(el('li', { className: 'list-group-item small text-danger', text: res.message }));
     } else if (!res.results.length) {
-        list.replaceChildren(el('li', { text: 'Sin coincidencias.' }));
+        list.replaceChildren(el('li', { className: 'list-group-item small text-body-secondary', text: 'Sin coincidencias.' }));
     } else {
         list.replaceChildren(...res.results.map(r => el('li', {
             role: 'option',
-            text: `${r.Nombre} (${r.Numero_cuenta})`,
+            className: 'list-group-item list-group-item-action d-flex justify-content-between',
             onmousedown: (ev) => { ev.preventDefault(); selectRecipient(r); }
-        })));
+        }, [
+            el('span', { className: 'fw-semibold small', text: r.Nombre }),
+            el('span', { className: 'small text-body-secondary bb-tabular', text: r.Numero_cuenta })
+        ])));
     }
     list.hidden = false;
     $('transfer-search').setAttribute('aria-expanded', 'true');
@@ -290,7 +303,8 @@ async function runSearch(q) {
 function selectRecipient(r) {
     selectedTarget = r;
     const input = $('transfer-search');
-    input.value = `${r.Nombre} (${r.Numero_cuenta}) - Seleccionado`;
+    input.value = `${r.Nombre} (${r.Numero_cuenta})`;
+    input.classList.add('is-valid');
     closeResults();
     $('transfer-amount').focus();
 }
@@ -302,7 +316,7 @@ function onSearchKeydown(e) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         focusedIndex = (focusedIndex + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-        items.forEach((li, i) => li.classList.toggle('focused', i === focusedIndex));
+        items.forEach((li, i) => li.classList.toggle('active', i === focusedIndex));
         items[focusedIndex].scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'Enter' && focusedIndex >= 0) {
         e.preventDefault();
@@ -323,8 +337,9 @@ async function submitTransfer(e) {
         target: selectedTarget.Numero_cuenta,
         amount
     }));
-    showAlert(res.message);
+    showAlert(res.message, res.status);
     if (res.status) {
+        AppUI.showToast('Transferencia realizada.');
         await refreshSession();
         resetTransferForm();
     }
@@ -343,8 +358,9 @@ async function submitDeposit(e) {
 
     const form = e.currentTarget;
     const res = await withBusy(form, () => apiRequest('deposit', { amount, code }));
-    showAlert(res.message);
+    showAlert(res.message, res.status);
     if (res.status) {
+        AppUI.showToast('Depósito acreditado.');
         form.reset();
         await refreshSession();
         showView('view-user');
@@ -364,27 +380,54 @@ async function loadAdminClients() {
         emptyRow(tbody, 6, res.message || 'No fue posible cargar los clientes.');
         return;
     }
-    if (!res.clients.length) {
-        emptyRow(tbody, 6, 'Aún no hay clientes registrados.');
+    allClients = res.clients;
+    applyClientFilter();
+}
+
+/**
+ * Filtro dinámico del directorio (rúbrica: "opción de búsqueda/filtrado dinámico").
+ * Se hace en el navegador sobre la lista ya cargada; el backend no cambia.
+ * Busca por ID, usuario, teléfono o número de cuenta (ignora mayúsculas y guiones).
+ */
+function applyClientFilter() {
+    const q = $('clients-search').value.trim().toLowerCase();
+    const qDigits = q.replace(/\D/g, '');
+    const filtered = !q ? allClients : allClients.filter(c => {
+        const text = [c.ID_Usuario, c.Nombre, c.Telefono, c.Numero_cuenta].join(' ').toLowerCase();
+        const digits = [c.Telefono, c.Numero_cuenta].join(' ').replace(/\D/g, '');
+        return text.includes(q) || (qDigits.length > 0 && digits.includes(qDigits));
+    });
+    $('clients-count').textContent = String(filtered.length);
+    $('clients-total').textContent = String(allClients.length);
+    renderClients(filtered);
+}
+
+function renderClients(clients) {
+    const tbody = $('admin-clients-body');
+    if (!clients.length) {
+        emptyRow(tbody, 6, allClients.length ? 'Ningún cliente coincide con la búsqueda.' : 'Aún no hay clientes registrados.');
         return;
     }
-    tbody.replaceChildren(...res.clients.map(c => el('tr', {}, [
-        el('td', { text: String(c.ID_Usuario) }),
-        el('td', { text: c.Nombre }),
-        el('td', { text: c.Telefono }),
-        el('td', { text: c.Numero_cuenta }),
-        el('td', { text: formatMoney(c.Balance) }),
-        el('td', {}, [
-            el('button', { type: 'button', text: 'Detalles de cliente', onclick: () => loadClientDetails(c.ID_Usuario) }),
-            ' ',
-            deleteButton(c)
+    tbody.replaceChildren(...clients.map(c => el('tr', {}, [
+        el('td', { className: 'bb-tabular text-body-secondary', text: String(c.ID_Usuario) }),
+        el('td', { className: 'fw-semibold', text: c.Nombre }),
+        el('td', { className: 'bb-tabular', text: c.Telefono }),
+        el('td', { className: 'bb-tabular', text: c.Numero_cuenta }),
+        el('td', {}, [el('span', { className: `badge bb-tabular ${Number(c.Balance) === 0 ? 'text-bg-secondary' : 'text-bg-success'}`, text: formatMoney(c.Balance) })]),
+        el('td', { className: 'text-end' }, [
+            el('div', { className: 'd-inline-flex gap-2' }, [
+                el('button', { type: 'button', className: 'btn btn-sm btn-outline-primary', text: 'Detalles de cliente', onclick: () => loadClientDetails(c.ID_Usuario) }),
+                deleteButton(c)
+            ])
         ])
     ])));
 }
 
 /** Botón Eliminar: solo se habilita si el saldo de la cuenta es 0 (regla 9). El servidor lo valida de nuevo. */
 function deleteButton(c) {
-    const btn = el('button', { type: 'button', text: 'Eliminar', onclick: () => deleteClient(c, btn) });
+    const btn = el('button', { type: 'button', className: 'btn btn-sm btn-outline-danger', onclick: () => deleteClient(c, btn) }, [
+        el('i', { className: 'bi bi-trash me-1' }), 'Eliminar'
+    ]);
     if (Number(c.Balance) !== 0) {
         btn.disabled = true;
         btn.title = 'Solo se pueden eliminar clientes con saldo en 0';
@@ -393,12 +436,20 @@ function deleteButton(c) {
 }
 
 async function deleteClient(c, btn) {
-    if (!confirm(`¿Eliminar al cliente ${c.Nombre} (cuenta ${c.Numero_cuenta})?\nYa no podrá iniciar sesión, pero su historial se conserva.`)) return;
-    btn.disabled = true;
+    $('modal-delete-name').textContent = c.Nombre;
+    $('modal-delete-account').textContent = c.Numero_cuenta;
+    $('modal-delete-balance').textContent = formatMoney(c.Balance);
+    if (!await AppUI.confirmModal('confirm-delete-modal', 'btn-confirm-delete')) return;
+
+    AppUI.setButtonBusy(btn, true, 'Eliminando...');
     const res = await apiRequest('delete_client', { user_id: c.ID_Usuario });
-    showAlert(res.message);
-    if (res.status) await loadAdminClients();
-    else btn.disabled = false;
+    showAlert(res.message, res.status);
+    if (res.status) {
+        AppUI.showToast(res.message);
+        await loadAdminClients();
+    } else {
+        AppUI.setButtonBusy(btn, false);
+    }
 }
 
 async function loadClientDetails(userId) {
@@ -409,7 +460,8 @@ async function loadClientDetails(userId) {
     $('detail-phone').textContent = c.Telefono;
     $('detail-account').textContent = c.Numero_cuenta;
     $('detail-balance').textContent = formatMoney(c.Balance);
-    renderMovements($('detail-movements-body'), res.movements, true);
+    renderMovements($('detail-movements-body'), res.movements);
+    hideAlert();
     showView('view-client-detail');
 }
 
@@ -424,6 +476,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('form-deposit').addEventListener('submit', submitDeposit);
     $('reg-is-admin').addEventListener('change', toggleAdminField);
     $('reg-phone').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 15); });
+    $('clients-search').addEventListener('input', applyClientFilter);
 
     const search = $('transfer-search');
     search.addEventListener('input', onSearchInput);
